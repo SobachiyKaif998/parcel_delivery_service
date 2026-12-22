@@ -1,0 +1,1429 @@
+{
+  "info": {
+    "name": "LR1 Variant 14 — Student 2 (Delivery & Tracking)",
+    "description": "Run all requests in order. Setup calls module 1; creates independent fixtures on each run. Expected status and selected response assertions. No need to run student1 collection first.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "parcelId",
+      "value": ""
+    },
+    {
+      "key": "routeId",
+      "value": ""
+    },
+    {
+      "key": "deliveryId",
+      "value": ""
+    },
+    {
+      "key": "trackingNumber",
+      "value": ""
+    },
+    {
+      "key": "wrongRouteId",
+      "value": ""
+    },
+    {
+      "key": "lightRouteId",
+      "value": ""
+    },
+    {
+      "key": "inactiveRouteId",
+      "value": ""
+    },
+    {
+      "key": "cancelParcelId",
+      "value": ""
+    },
+    {
+      "key": "cancelDeliveryId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Зарегистрировать посылку (модуль 1) [201]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset(\"parcelId\");",
+              "pm.collectionVariables.unset(\"routeId\");",
+              "pm.collectionVariables.unset(\"deliveryId\");",
+              "pm.collectionVariables.unset(\"trackingNumber\");",
+              "pm.collectionVariables.unset(\"wrongRouteId\");",
+              "pm.collectionVariables.unset(\"lightRouteId\");",
+              "pm.collectionVariables.unset(\"inactiveRouteId\");",
+              "pm.collectionVariables.unset(\"cancelParcelId\");",
+              "pm.collectionVariables.unset(\"cancelDeliveryId\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status REGISTERED\", function () { pm.expect(data.status).to.eql(\"REGISTERED\"); });",
+              "  pm.collectionVariables.set(\"parcelId\", data.id);",
+              "  pm.collectionVariables.set(\"trackingNumber\", data.trackingNumber);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/parcels",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"senderName\": \"Иван Иванов\",\n  \"senderPhone\": \"+79990000001\",\n  \"senderCity\": \"Москва\",\n  \"senderAddress\": \"ул. Примерная, 10\",\n  \"recipientName\": \"Анна Петрова\",\n  \"recipientPhone\": \"+79990000002\",\n  \"recipientCity\": \"Казань\",\n  \"recipientAddress\": \"ул. Примерная, 20\",\n  \"weight\": 3.5,\n  \"length\": 30,\n  \"width\": 20,\n  \"height\": 15\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "02. Создать активный маршрут (модуль 1) [201]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"route active\", function () { pm.expect(data.active).to.eql(true); });",
+              "  pm.collectionVariables.set(\"routeId\", data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/routes",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Москва — Казань\",\n  \"originCity\": \"Москва\",\n  \"destinationCity\": \"Казань\",\n  \"description\": \"Наземная доставка\",\n  \"estimatedDays\": 3,\n  \"maxWeight\": 20\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03. Отслеживание до оформления [200]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status REGISTERED\", function () { pm.expect(data.status).to.eql(\"REGISTERED\"); });",
+              "  pm.test(\"history length\", function () { pm.expect(data.history).to.have.lengthOf(0); });",
+              "  pm.test(\"no delivery\", function () { pm.expect(data.deliveryId).to.eql(null); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/tracking/{{trackingNumber}}"
+      },
+      "response": []
+    },
+    {
+      "name": "04. Создать неподходящий маршрут [201]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.collectionVariables.set(\"wrongRouteId\", data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/routes",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Москва — Тверь\",\n  \"originCity\": \"Москва\",\n  \"destinationCity\": \"Тверь\",\n  \"description\": \"Наземная доставка\",\n  \"estimatedDays\": 3,\n  \"maxWeight\": 20\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05. Создать маршрут с малым лимитом веса [201]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.collectionVariables.set(\"lightRouteId\", data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/routes",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Москва — Казань\",\n  \"originCity\": \"Москва\",\n  \"destinationCity\": \"Казань\",\n  \"description\": \"Наземная доставка\",\n  \"estimatedDays\": 3,\n  \"maxWeight\": 2\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06. Создать маршрут для деактивации [201]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.collectionVariables.set(\"inactiveRouteId\", data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/routes",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Москва — Казань\",\n  \"originCity\": \"Москва\",\n  \"destinationCity\": \"Казань\",\n  \"description\": \"Наземная доставка\",\n  \"estimatedDays\": 3,\n  \"maxWeight\": 20\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07. Деактивировать маршрут [200]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"inactive\", function () { pm.expect(data.active).to.eql(false); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/routes/{{inactiveRouteId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Москва — Казань\",\n  \"originCity\": \"Москва\",\n  \"destinationCity\": \"Казань\",\n  \"description\": \"Наземная доставка\",\n  \"estimatedDays\": 3,\n  \"maxWeight\": 20,\n  \"active\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "08. Ошибка валидации ID [400]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+              "if (pm.response.code === 400) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"field errors\", function () { pm.expect(data.fieldErrors).to.have.property(\"parcelId\"); pm.expect(data.fieldErrors).to.have.property(\"routeId\"); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"parcelId\": -1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "09. Несуществующая посылка [404]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"parcelId\": 999999999,\n  \"routeId\": {{routeId}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "10. Несуществующий маршрут [404]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"parcelId\": {{parcelId}},\n  \"routeId\": 999999999\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "11. Неподходящее направление [409]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"parcelId\": {{parcelId}},\n  \"routeId\": {{wrongRouteId}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "12. Превышение веса [409]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"parcelId\": {{parcelId}},\n  \"routeId\": {{lightRouteId}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "13. Неактивный маршрут [409]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"parcelId\": {{parcelId}},\n  \"routeId\": {{inactiveRouteId}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "14. Проверка отсутствия побочных эффектов [200]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status REGISTERED\", function () { pm.expect(data.status).to.eql(\"REGISTERED\"); });",
+              "  pm.test(\"history length\", function () { pm.expect(data.history).to.have.lengthOf(0); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/parcels/{{parcelId}}/tracking"
+      },
+      "response": []
+    },
+    {
+      "name": "15. Оформить доставку [201]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status ACCEPTED\", function () { pm.expect(data.status).to.eql(\"ACCEPTED\"); });",
+              "  pm.test(\"Location\", function () { pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/deliveries/\" + data.id); });",
+              "  pm.test(\"estimated date\", function () { pm.expect(data.estimatedDeliveryDate).to.match(/^\\d{4}-\\d{2}-\\d{2}$/); });",
+              "  pm.collectionVariables.set(\"deliveryId\", data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"parcelId\": {{parcelId}},\n  \"routeId\": {{routeId}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "16. Получить доставку [200]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status ACCEPTED\", function () { pm.expect(data.status).to.eql(\"ACCEPTED\"); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/deliveries/{{deliveryId}}"
+      },
+      "response": []
+    },
+    {
+      "name": "17. Фильтрация списка доставок [200]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"one matching delivery\", function () { pm.expect(data).to.have.lengthOf(1); pm.expect(data[0].status).to.eql(\"ACCEPTED\"); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/deliveries?parcelId={{parcelId}}&routeId={{routeId}}&status=ACCEPTED"
+      },
+      "response": []
+    },
+    {
+      "name": "18. Статус посылки синхронизирован [200]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status ACCEPTED\", function () { pm.expect(data.status).to.eql(\"ACCEPTED\"); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/parcels/{{parcelId}}"
+      },
+      "response": []
+    },
+    {
+      "name": "19. Повторное оформление [409]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"parcelId\": {{parcelId}},\n  \"routeId\": {{routeId}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "20. Запрет удаления принятой посылки [409]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/parcels/{{parcelId}}"
+      },
+      "response": []
+    },
+    {
+      "name": "21. Запрет редактирования принятой посылки [409]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/parcels/{{parcelId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"senderName\": \"Иван Иванов\",\n  \"senderPhone\": \"+79990000001\",\n  \"senderCity\": \"Москва\",\n  \"senderAddress\": \"ул. Примерная, 10\",\n  \"recipientName\": \"Анна Петрова\",\n  \"recipientPhone\": \"+79990000002\",\n  \"recipientCity\": \"Казань\",\n  \"recipientAddress\": \"ул. Примерная, 20\",\n  \"weight\": 3.5,\n  \"length\": 30,\n  \"width\": 20,\n  \"height\": 15\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "22. Недопустимый переход сразу к вручению [409]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries/{{deliveryId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"DELIVERED\",\n  \"location\": \"Казань\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "23. Повтор текущего статуса [409]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries/{{deliveryId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"ACCEPTED\",\n  \"location\": \"Москва\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "24. Неизвестный статус [400]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries/{{deliveryId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"UNKNOWN\",\n  \"location\": \"Москва\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "25. Пустое местоположение [400]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries/{{deliveryId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"IN_TRANSIT\",\n  \"location\": \" \"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "26. История после отклонённых операций [200]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status ACCEPTED\", function () { pm.expect(data.status).to.eql(\"ACCEPTED\"); });",
+              "  pm.test(\"history length\", function () { pm.expect(data.history).to.have.lengthOf(1); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/parcels/{{parcelId}}/tracking"
+      },
+      "response": []
+    },
+    {
+      "name": "27. Отправить посылку [200]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status IN_TRANSIT\", function () { pm.expect(data.status).to.eql(\"IN_TRANSIT\"); });",
+              "  pm.test(\"dispatch time\", function () { pm.expect(data.dispatchedAt).to.be.a(\"string\"); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries/{{deliveryId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"IN_TRANSIT\",\n  \"location\": \"Москва\",\n  \"description\": \"Посылка отправлена\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "28. Запрет отмены после отправки [409]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries/{{deliveryId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"CANCELLED\",\n  \"location\": \"Москва\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "29. Передать на вручение [200]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status OUT_FOR_DELIVERY\", function () { pm.expect(data.status).to.eql(\"OUT_FOR_DELIVERY\"); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries/{{deliveryId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"OUT_FOR_DELIVERY\",\n  \"location\": \"Казань\",\n  \"description\": \"Передана курьеру\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "30. Вручить получателю [200]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status DELIVERED\", function () { pm.expect(data.status).to.eql(\"DELIVERED\"); });",
+              "  pm.test(\"delivered time\", function () { pm.expect(data.deliveredAt).to.be.a(\"string\"); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries/{{deliveryId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"DELIVERED\",\n  \"location\": \"Казань\",\n  \"description\": \"Вручена получателю\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "31. История по ID посылки [200]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status DELIVERED\", function () { pm.expect(data.status).to.eql(\"DELIVERED\"); });",
+              "  pm.test(\"history length\", function () { pm.expect(data.history).to.have.lengthOf(4); });",
+              "  pm.test(\"correct order\", function () { pm.expect(data.history.map(x => x.status)).to.eql([\"ACCEPTED\",\"IN_TRANSIT\",\"OUT_FOR_DELIVERY\",\"DELIVERED\"]); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/parcels/{{parcelId}}/tracking"
+      },
+      "response": []
+    },
+    {
+      "name": "32. История по трек-номеру [200]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status DELIVERED\", function () { pm.expect(data.status).to.eql(\"DELIVERED\"); });",
+              "  pm.test(\"history length\", function () { pm.expect(data.history).to.have.lengthOf(4); });",
+              "  pm.test(\"no personal contact fields\", function () { pm.expect(data).not.to.have.property(\"senderPhone\"); pm.expect(data).not.to.have.property(\"recipientAddress\"); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/tracking/{{trackingNumber}}"
+      },
+      "response": []
+    },
+    {
+      "name": "33. Запрет изменения конечного статуса [409]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries/{{deliveryId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"CANCELLED\",\n  \"location\": \"Казань\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "34. Статус доставленной посылки [200]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status DELIVERED\", function () { pm.expect(data.status).to.eql(\"DELIVERED\"); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/parcels/{{parcelId}}"
+      },
+      "response": []
+    },
+    {
+      "name": "35. Несуществующая доставка [404]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/deliveries/999999999"
+      },
+      "response": []
+    },
+    {
+      "name": "36. Несуществующий трек-номер [404]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/tracking/UNKNOWN"
+      },
+      "response": []
+    },
+    {
+      "name": "37. Зарегистрировать вторую посылку для отмены [201]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status REGISTERED\", function () { pm.expect(data.status).to.eql(\"REGISTERED\"); });",
+              "  pm.collectionVariables.set(\"cancelParcelId\", data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/parcels",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"senderName\": \"Иван Иванов\",\n  \"senderPhone\": \"+79990000001\",\n  \"senderCity\": \"Москва\",\n  \"senderAddress\": \"ул. Примерная, 10\",\n  \"recipientName\": \"Анна Петрова\",\n  \"recipientPhone\": \"+79990000002\",\n  \"recipientCity\": \"Казань\",\n  \"recipientAddress\": \"ул. Примерная, 20\",\n  \"weight\": 3.5,\n  \"length\": 30,\n  \"width\": 20,\n  \"height\": 15\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "38. Оформить вторую доставку [201]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status ACCEPTED\", function () { pm.expect(data.status).to.eql(\"ACCEPTED\"); });",
+              "  pm.collectionVariables.set(\"cancelDeliveryId\", data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"parcelId\": {{cancelParcelId}},\n  \"routeId\": {{routeId}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "39. Отменить доставку до отправки [200]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status CANCELLED\", function () { pm.expect(data.status).to.eql(\"CANCELLED\"); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries/{{cancelDeliveryId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"CANCELLED\",\n  \"location\": \"Москва\",\n  \"description\": \"Отменена до отправки\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "40. Проверить историю отмены [200]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"status CANCELLED\", function () { pm.expect(data.status).to.eql(\"CANCELLED\"); });",
+              "  pm.test(\"history length\", function () { pm.expect(data.history).to.have.lengthOf(2); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/parcels/{{cancelParcelId}}/tracking"
+      },
+      "response": []
+    },
+    {
+      "name": "41. Запрет повторной доставки отменённой посылки [409]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"parcelId\": {{cancelParcelId}},\n  \"routeId\": {{routeId}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "42. Запрет возобновления отменённой доставки [409]",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/deliveries/{{cancelDeliveryId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"IN_TRANSIT\",\n  \"location\": \"Москва\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    }
+  ]
+}

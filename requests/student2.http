@@ -1,0 +1,370 @@
+# ЛР1, вариант 14 — студент 2. Ручная проверка в IntelliJ IDEA HTTP Client.
+# Выполнять по одному сверху вниз. После создания ресурсов обновляйте значения ID
+# и трек-номера ниже по фактическим JSON-ответам. Это не автоматический тестовый прогон.
+# Для автоматического сохранения ID и assertions используйте Postman collection.
+
+@baseUrl = http://localhost:8080
+@parcelId = 1
+@routeId = 1
+@deliveryId = 1
+@trackingNumber = REPLACE_WITH_ACTUAL_TRACKING_NUMBER
+@wrongRouteId = 2
+@lightRouteId = 3
+@inactiveRouteId = 4
+@cancelParcelId = 2
+@cancelDeliveryId = 2
+
+### 01. Зарегистрировать посылку (модуль 1) [201]
+POST {{baseUrl}}/api/parcels
+Content-Type: application/json
+
+{
+  "senderName": "Иван Иванов",
+  "senderPhone": "+79990000001",
+  "senderCity": "Москва",
+  "senderAddress": "ул. Примерная, 10",
+  "recipientName": "Анна Петрова",
+  "recipientPhone": "+79990000002",
+  "recipientCity": "Казань",
+  "recipientAddress": "ул. Примерная, 20",
+  "weight": 3.5,
+  "length": 30,
+  "width": 20,
+  "height": 15
+}
+
+### 02. Создать активный маршрут (модуль 1) [201]
+POST {{baseUrl}}/api/routes
+Content-Type: application/json
+
+{
+  "name": "Москва — Казань",
+  "originCity": "Москва",
+  "destinationCity": "Казань",
+  "description": "Наземная доставка",
+  "estimatedDays": 3,
+  "maxWeight": 20
+}
+
+### 03. Отслеживание до оформления [200]
+GET {{baseUrl}}/api/tracking/{{trackingNumber}}
+
+### 04. Создать неподходящий маршрут [201]
+POST {{baseUrl}}/api/routes
+Content-Type: application/json
+
+{
+  "name": "Москва — Тверь",
+  "originCity": "Москва",
+  "destinationCity": "Тверь",
+  "description": "Наземная доставка",
+  "estimatedDays": 3,
+  "maxWeight": 20
+}
+
+### 05. Создать маршрут с малым лимитом веса [201]
+POST {{baseUrl}}/api/routes
+Content-Type: application/json
+
+{
+  "name": "Москва — Казань",
+  "originCity": "Москва",
+  "destinationCity": "Казань",
+  "description": "Наземная доставка",
+  "estimatedDays": 3,
+  "maxWeight": 2
+}
+
+### 06. Создать маршрут для деактивации [201]
+POST {{baseUrl}}/api/routes
+Content-Type: application/json
+
+{
+  "name": "Москва — Казань",
+  "originCity": "Москва",
+  "destinationCity": "Казань",
+  "description": "Наземная доставка",
+  "estimatedDays": 3,
+  "maxWeight": 20
+}
+
+### 07. Деактивировать маршрут [200]
+PUT {{baseUrl}}/api/routes/{{inactiveRouteId}}
+Content-Type: application/json
+
+{
+  "name": "Москва — Казань",
+  "originCity": "Москва",
+  "destinationCity": "Казань",
+  "description": "Наземная доставка",
+  "estimatedDays": 3,
+  "maxWeight": 20,
+  "active": false
+}
+
+### 08. Ошибка валидации ID [400]
+POST {{baseUrl}}/api/deliveries
+Content-Type: application/json
+
+{
+  "parcelId": -1
+}
+
+### 09. Несуществующая посылка [404]
+POST {{baseUrl}}/api/deliveries
+Content-Type: application/json
+
+{
+  "parcelId": 999999999,
+  "routeId": {{routeId}}
+}
+
+### 10. Несуществующий маршрут [404]
+POST {{baseUrl}}/api/deliveries
+Content-Type: application/json
+
+{
+  "parcelId": {{parcelId}},
+  "routeId": 999999999
+}
+
+### 11. Неподходящее направление [409]
+POST {{baseUrl}}/api/deliveries
+Content-Type: application/json
+
+{
+  "parcelId": {{parcelId}},
+  "routeId": {{wrongRouteId}}
+}
+
+### 12. Превышение веса [409]
+POST {{baseUrl}}/api/deliveries
+Content-Type: application/json
+
+{
+  "parcelId": {{parcelId}},
+  "routeId": {{lightRouteId}}
+}
+
+### 13. Неактивный маршрут [409]
+POST {{baseUrl}}/api/deliveries
+Content-Type: application/json
+
+{
+  "parcelId": {{parcelId}},
+  "routeId": {{inactiveRouteId}}
+}
+
+### 14. Проверка отсутствия побочных эффектов [200]
+GET {{baseUrl}}/api/parcels/{{parcelId}}/tracking
+
+### 15. Оформить доставку [201]
+POST {{baseUrl}}/api/deliveries
+Content-Type: application/json
+
+{
+  "parcelId": {{parcelId}},
+  "routeId": {{routeId}}
+}
+
+### 16. Получить доставку [200]
+GET {{baseUrl}}/api/deliveries/{{deliveryId}}
+
+### 17. Фильтрация списка доставок [200]
+GET {{baseUrl}}/api/deliveries?parcelId={{parcelId}}&routeId={{routeId}}&status=ACCEPTED
+
+### 18. Статус посылки синхронизирован [200]
+GET {{baseUrl}}/api/parcels/{{parcelId}}
+
+### 19. Повторное оформление [409]
+POST {{baseUrl}}/api/deliveries
+Content-Type: application/json
+
+{
+  "parcelId": {{parcelId}},
+  "routeId": {{routeId}}
+}
+
+### 20. Запрет удаления принятой посылки [409]
+DELETE {{baseUrl}}/api/parcels/{{parcelId}}
+
+### 21. Запрет редактирования принятой посылки [409]
+PUT {{baseUrl}}/api/parcels/{{parcelId}}
+Content-Type: application/json
+
+{
+  "senderName": "Иван Иванов",
+  "senderPhone": "+79990000001",
+  "senderCity": "Москва",
+  "senderAddress": "ул. Примерная, 10",
+  "recipientName": "Анна Петрова",
+  "recipientPhone": "+79990000002",
+  "recipientCity": "Казань",
+  "recipientAddress": "ул. Примерная, 20",
+  "weight": 3.5,
+  "length": 30,
+  "width": 20,
+  "height": 15
+}
+
+### 22. Недопустимый переход сразу к вручению [409]
+PATCH {{baseUrl}}/api/deliveries/{{deliveryId}}/status
+Content-Type: application/json
+
+{
+  "status": "DELIVERED",
+  "location": "Казань"
+}
+
+### 23. Повтор текущего статуса [409]
+PATCH {{baseUrl}}/api/deliveries/{{deliveryId}}/status
+Content-Type: application/json
+
+{
+  "status": "ACCEPTED",
+  "location": "Москва"
+}
+
+### 24. Неизвестный статус [400]
+PATCH {{baseUrl}}/api/deliveries/{{deliveryId}}/status
+Content-Type: application/json
+
+{
+  "status": "UNKNOWN",
+  "location": "Москва"
+}
+
+### 25. Пустое местоположение [400]
+PATCH {{baseUrl}}/api/deliveries/{{deliveryId}}/status
+Content-Type: application/json
+
+{
+  "status": "IN_TRANSIT",
+  "location": " "
+}
+
+### 26. История после отклонённых операций [200]
+GET {{baseUrl}}/api/parcels/{{parcelId}}/tracking
+
+### 27. Отправить посылку [200]
+PATCH {{baseUrl}}/api/deliveries/{{deliveryId}}/status
+Content-Type: application/json
+
+{
+  "status": "IN_TRANSIT",
+  "location": "Москва",
+  "description": "Посылка отправлена"
+}
+
+### 28. Запрет отмены после отправки [409]
+PATCH {{baseUrl}}/api/deliveries/{{deliveryId}}/status
+Content-Type: application/json
+
+{
+  "status": "CANCELLED",
+  "location": "Москва"
+}
+
+### 29. Передать на вручение [200]
+PATCH {{baseUrl}}/api/deliveries/{{deliveryId}}/status
+Content-Type: application/json
+
+{
+  "status": "OUT_FOR_DELIVERY",
+  "location": "Казань",
+  "description": "Передана курьеру"
+}
+
+### 30. Вручить получателю [200]
+PATCH {{baseUrl}}/api/deliveries/{{deliveryId}}/status
+Content-Type: application/json
+
+{
+  "status": "DELIVERED",
+  "location": "Казань",
+  "description": "Вручена получателю"
+}
+
+### 31. История по ID посылки [200]
+GET {{baseUrl}}/api/parcels/{{parcelId}}/tracking
+
+### 32. История по трек-номеру [200]
+GET {{baseUrl}}/api/tracking/{{trackingNumber}}
+
+### 33. Запрет изменения конечного статуса [409]
+PATCH {{baseUrl}}/api/deliveries/{{deliveryId}}/status
+Content-Type: application/json
+
+{
+  "status": "CANCELLED",
+  "location": "Казань"
+}
+
+### 34. Статус доставленной посылки [200]
+GET {{baseUrl}}/api/parcels/{{parcelId}}
+
+### 35. Несуществующая доставка [404]
+GET {{baseUrl}}/api/deliveries/999999999
+
+### 36. Несуществующий трек-номер [404]
+GET {{baseUrl}}/api/tracking/UNKNOWN
+
+### 37. Зарегистрировать вторую посылку для отмены [201]
+POST {{baseUrl}}/api/parcels
+Content-Type: application/json
+
+{
+  "senderName": "Иван Иванов",
+  "senderPhone": "+79990000001",
+  "senderCity": "Москва",
+  "senderAddress": "ул. Примерная, 10",
+  "recipientName": "Анна Петрова",
+  "recipientPhone": "+79990000002",
+  "recipientCity": "Казань",
+  "recipientAddress": "ул. Примерная, 20",
+  "weight": 3.5,
+  "length": 30,
+  "width": 20,
+  "height": 15
+}
+
+### 38. Оформить вторую доставку [201]
+POST {{baseUrl}}/api/deliveries
+Content-Type: application/json
+
+{
+  "parcelId": {{cancelParcelId}},
+  "routeId": {{routeId}}
+}
+
+### 39. Отменить доставку до отправки [200]
+PATCH {{baseUrl}}/api/deliveries/{{cancelDeliveryId}}/status
+Content-Type: application/json
+
+{
+  "status": "CANCELLED",
+  "location": "Москва",
+  "description": "Отменена до отправки"
+}
+
+### 40. Проверить историю отмены [200]
+GET {{baseUrl}}/api/parcels/{{cancelParcelId}}/tracking
+
+### 41. Запрет повторной доставки отменённой посылки [409]
+POST {{baseUrl}}/api/deliveries
+Content-Type: application/json
+
+{
+  "parcelId": {{cancelParcelId}},
+  "routeId": {{routeId}}
+}
+
+### 42. Запрет возобновления отменённой доставки [409]
+PATCH {{baseUrl}}/api/deliveries/{{cancelDeliveryId}}/status
+Content-Type: application/json
+
+{
+  "status": "IN_TRANSIT",
+  "location": "Москва"
+}
+
