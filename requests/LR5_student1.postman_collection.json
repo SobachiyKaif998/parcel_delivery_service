@@ -1,0 +1,436 @@
+{
+  "info": {
+    "name": "LR5_student1 • Сервис доставки посылок",
+    "description": "Запускайте всю коллекцию через Run. Исходные данные создаются заново. Для асинхронных проверок предусмотрено до 40 повторов.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Регистрация посылки (201)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/parcels",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"senderName\": \"Иван Иванов\",\n  \"senderPhone\": \"+79990000001\",\n  \"senderCity\": \"Москва-{{runId}}\",\n  \"senderAddress\": \"Почтовая, 1\",\n  \"recipientName\": \"Анна Петрова\",\n  \"recipientPhone\": \"+79990000002\",\n  \"recipientCity\": \"Казань\",\n  \"recipientAddress\": \"Центральная, 4\",\n  \"weight\": 3.5,\n  \"length\": 21,\n  \"width\": 15,\n  \"height\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"runId\", Date.now().toString(36) + Math.random().toString(36).slice(2, 6));",
+              "[\"tries\",\"pid\",\"rid\",\"did\",\"number\",\"otherId\",\"cursor\",\"slowId\",\"lightId\"].forEach(k => pm.collectionVariables.unset(k));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Регистрация посылки\", () => { pm.expect(data.status).to.eql(\"REGISTERED\"); pm.expect(data.trackingNumber).to.match(/^PD-[A-F0-9]{32}$/); });",
+              "  vars.set(\"pid\", data.id); vars.set(\"number\", data.trackingNumber);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "02. Нет маршрутов для нового направления (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/reactive/parcels/{{pid}}/plan",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Нет маршрутов для нового направления\", () => { pm.expect(data.available).to.eql(false); pm.expect(data.fastest).to.eql(null); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "03. Медленный маршрут (201)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/routes",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Экспресс {{runId}}\",\n  \"originCity\": \"Москва-{{runId}}\",\n  \"destinationCity\": \"Казань\",\n  \"estimatedDays\": 6,\n  \"maxWeight\": 20\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Медленный маршрут\", () => { pm.expect(data.active).to.eql(true); });",
+              "  vars.set(\"slowId\", data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "04. Быстрый с недостаточным лимитом (201)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/routes",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Экспресс {{runId}}\",\n  \"originCity\": \"Москва-{{runId}}\",\n  \"destinationCity\": \"Казань\",\n  \"estimatedDays\": 1,\n  \"maxWeight\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Быстрый с недостаточным лимитом\", () => { pm.expect(data.active).to.eql(true); });",
+              "  vars.set(\"lightId\", data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "05. Активный маршрут (201)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/routes",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Экспресс {{runId}}\",\n  \"originCity\": \"Москва-{{runId}}\",\n  \"destinationCity\": \"Казань\",\n  \"estimatedDays\": 3,\n  \"maxWeight\": 20\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Активный маршрут\", () => { pm.expect(data.active).to.eql(true); });",
+              "  vars.set(\"rid\", data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "06. Быстрейший подходящий маршрут (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/reactive/parcels/{{pid}}/plan",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Быстрейший подходящий маршрут\", () => { pm.expect(data.fastest.routeId).to.eql(Number(vars.get(\"rid\"))); pm.expect(data.fastest.days).to.eql(3); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "07. Две строки NDJSON (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/reactive/parcels/{{pid}}/routes?limit=10",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const rows = pm.response.text().trim().split(/\\r?\\n/).map(x => JSON.parse(x));",
+              "  pm.test(\"NDJSON в порядке срока\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/x-ndjson\");",
+              "    pm.expect(rows.map(x => x.days)).to.eql([3,6]);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "08. Неверный лимит (400)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/reactive/parcels/{{pid}}/routes?limit=51",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "if (pm.response.code === 400) {",
+              "  const data = pm.response.json();",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "09. Деактивация быстрого маршрута (200)",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/routes/{{rid}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Экспресс {{runId}}\",\n  \"originCity\": \"Москва-{{runId}}\",\n  \"destinationCity\": \"Казань\",\n  \"estimatedDays\": 3,\n  \"maxWeight\": 20,\n  \"active\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "10. Пересчёт по БД (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/reactive/parcels/{{pid}}/plan",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Пересчёт по БД\", () => { pm.expect(data.fastest.routeId).to.eql(Number(vars.get(\"slowId\"))); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "11. Оформление по оставшемуся маршруту (201)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/deliveries",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"parcelId\": {{pid}},\n  \"routeId\": {{slowId}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "12. Недопустимый повторный подбор (409)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/reactive/parcels/{{pid}}/plan",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "if (pm.response.code === 409) {",
+              "  const data = pm.response.json();",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "13. Неизвестная посылка (404)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/reactive/parcels/999999999/plan",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "if (pm.response.code === 404) {",
+              "  const data = pm.response.json();",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    }
+  ]
+}
