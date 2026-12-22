@@ -1,5 +1,6 @@
 package com.example.parceldelivery.service;
 
+import com.example.parceldelivery.cache.DeliveryCache.StepCommitted;
 import com.example.parceldelivery.dto.request.*;
 import com.example.parceldelivery.dto.response.*;
 import com.example.parceldelivery.entity.*;
@@ -8,18 +9,21 @@ import com.example.parceldelivery.repository.*;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class DeliveryService {
     private final DeliveryRepository repository;
+    private final ApplicationEventPublisher events;
     private final TrackingRecordRepository tracking;
     private final ParcelService parcels;
     private final DeliveryRouteService routes;
 
     public DeliveryService(DeliveryRepository repository, TrackingRecordRepository tracking,
-            ParcelService parcels, DeliveryRouteService routes) {
+            ParcelService parcels, DeliveryRouteService routes, ApplicationEventPublisher events) {
+        this.events = events;
         this.repository = repository;
         this.tracking = tracking;
         this.parcels = parcels;
@@ -91,6 +95,7 @@ public class DeliveryService {
         Delivery saved = repository.save(next);
         parcels.updateStatus(saved.parcelId(), expected, saved.status());
         tracking.save(new TrackingRecord(null, saved.id(), saved.status(), location, details, now));
+        events.publishEvent(new StepCommitted(saved.id()));
         return toResponse(saved);
     }
 
