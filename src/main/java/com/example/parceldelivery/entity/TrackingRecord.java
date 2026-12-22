@@ -8,6 +8,10 @@ import java.time.Instant;
 public class TrackingRecord {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "delivery_id", insertable = false, updatable = false)
+    private Delivery delivery;
+    @Column(name = "delivery_id")
     private Long deliveryId;
     @Enumerated(EnumType.STRING)
     private ParcelStatus status;

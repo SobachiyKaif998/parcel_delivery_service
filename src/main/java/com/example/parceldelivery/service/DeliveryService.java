@@ -49,13 +49,7 @@ public class DeliveryService {
         LocalDate estimated = LocalDate.ofInstant(now, ZoneOffset.UTC).plusDays(route.estimatedDays());
         Delivery delivery = new Delivery(null, parcel.id(), route.id(), now,
                 null, estimated, null, ParcelStatus.ACCEPTED);
-        delivery = repository.save(delivery);
-        TrackingRecord first = new TrackingRecord(null, delivery.id(),
-                ParcelStatus.ACCEPTED, parcel.senderCity(), "Accepted for delivery", now);
-
-        parcels.updateStatus(parcel.id(), ParcelStatus.REGISTERED, ParcelStatus.ACCEPTED);
-        tracking.save(first);
-        return toResponse(delivery);
+        return persistStep(delivery, ParcelStatus.REGISTERED, parcel.senderCity(), "Accepted for delivery", now);
     }
 
     @Transactional(readOnly = true)
@@ -65,11 +59,7 @@ public class DeliveryService {
 
     @Transactional(readOnly = true)
     public List<DeliveryResponse> getAll(ParcelStatus status, Long parcelId, Long routeId) {
-        return repository.findAllByOrderByIdAsc().stream()
-                .filter(d -> status == null || d.status() == status)
-                .filter(d -> parcelId == null || d.parcelId().equals(parcelId))
-                .filter(d -> routeId == null || d.routeId().equals(routeId))
-                .map(this::toResponse).toList();
+        return repository.search(status, parcelId, routeId).stream().map(this::toResponse).toList();
     }
 
     @Transactional
@@ -89,14 +79,19 @@ public class DeliveryService {
             throw new BusinessConflictException("Parcel and delivery statuses are inconsistent");
         }
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        Delivery updated = old.withStatus(next, now);
-        TrackingRecord record = new TrackingRecord(null, old.id(), next,
-                request.location().strip(), description(request.description()), now);
+        ParcelStatus previous = old.status();
+        old.advance(next, now);
+        return persistStep(old, previous, request.location().strip(),
+                description(request.description()), now);
+    }
 
-        parcels.updateStatus(old.parcelId(), old.status(), next);
-        repository.save(updated);
-        tracking.save(record);
-        return toResponse(updated);
+    // Both entry points hold the required locks and start a transaction before reaching this step.
+    private DeliveryResponse persistStep(Delivery next, ParcelStatus expected,
+            String location, String details, Instant now) {
+        Delivery saved = repository.save(next);
+        parcels.updateStatus(saved.parcelId(), expected, saved.status());
+        tracking.save(new TrackingRecord(null, saved.id(), saved.status(), location, details, now));
+        return toResponse(saved);
     }
 
     private ParcelStatus parseStatus(String value) {
