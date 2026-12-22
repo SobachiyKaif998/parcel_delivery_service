@@ -2,6 +2,7 @@ package com.example.parceldelivery.service;
 
 import com.example.parceldelivery.cache.CatalogCache.RouteChanged;
 import com.example.parceldelivery.dto.request.*;
+import com.example.parceldelivery.dto.response.ParcelResponse;
 import com.example.parceldelivery.dto.response.RouteResponse;
 import com.example.parceldelivery.entity.DeliveryRoute;
 import com.example.parceldelivery.exception.*;
@@ -9,6 +10,7 @@ import com.example.parceldelivery.repository.DeliveryRouteRepository;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +42,13 @@ public class DeliveryRouteService {
     public List<RouteResponse> getAll(String originCity, String destinationCity, Boolean active) {
         return repository.search(city(originCity), city(destinationCity), active).stream()
                 .map(this::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<RouteResponse> suitable(ParcelResponse parcel, int limit) {
+        return repository.suitable(city(parcel.senderCity()), city(parcel.recipientCity()),
+                        parcel.weight(), PageRequest.of(0, limit))
+                .stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
