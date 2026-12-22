@@ -4,6 +4,7 @@ import com.example.parceldelivery.cache.DeliveryCache.StepCommitted;
 import com.example.parceldelivery.dto.request.*;
 import com.example.parceldelivery.dto.response.*;
 import com.example.parceldelivery.entity.*;
+import com.example.parceldelivery.events.ParcelEvent;
 import com.example.parceldelivery.exception.*;
 import com.example.parceldelivery.repository.*;
 import java.time.*;
@@ -16,18 +17,25 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DeliveryService {
     private final DeliveryRepository repository;
+    private final IntakeRepository intake;
     private final ApplicationEventPublisher events;
     private final TrackingRecordRepository tracking;
     private final ParcelService parcels;
     private final DeliveryRouteService routes;
 
     public DeliveryService(DeliveryRepository repository, TrackingRecordRepository tracking,
-            ParcelService parcels, DeliveryRouteService routes, ApplicationEventPublisher events) {
+            ParcelService parcels, DeliveryRouteService routes, ApplicationEventPublisher events, IntakeRepository intake) {
+        this.intake = intake;
         this.events = events;
         this.repository = repository;
         this.tracking = tracking;
         this.parcels = parcels;
         this.routes = routes;
+    }
+
+    @Transactional(readOnly = true)
+    public List<IntakeResponse> intake(Long parcelId, int limit) {
+        return intake.find(parcelId, limit);
     }
 
     @Transactional
@@ -96,6 +104,9 @@ public class DeliveryService {
         parcels.updateStatus(saved.parcelId(), expected, saved.status());
         tracking.save(new TrackingRecord(null, saved.id(), saved.status(), location, details, now));
         events.publishEvent(new StepCommitted(saved.id()));
+        if (saved.status() == ParcelStatus.DELIVERED) {
+            events.publishEvent(ParcelEvent.delivered(saved.parcelId(), saved.id(), now));
+        }
         return toResponse(saved);
     }
 

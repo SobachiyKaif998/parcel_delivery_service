@@ -18,6 +18,10 @@ public record ParcelEvent(int version, UUID eventId, String type, Long parcelId,
         }
     }
 
+    public static ParcelEvent delivered(Long parcelId, Long deliveryId, Instant time) {
+        return new ParcelEvent(1, UUID.randomUUID(), DELIVERED, parcelId, deliveryId, time);
+    }
+
     public static ParcelEvent registered(Long id, Instant time) {
         return new ParcelEvent(1, UUID.randomUUID(), REGISTERED, id, null, time);
     }

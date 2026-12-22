@@ -3,9 +3,11 @@ package com.example.parceldelivery.controller;
 import com.example.parceldelivery.cache.DeliveryCache;
 import com.example.parceldelivery.dto.request.*;
 import com.example.parceldelivery.dto.response.DeliveryResponse;
+import com.example.parceldelivery.dto.response.IntakeResponse;
 import com.example.parceldelivery.entity.ParcelStatus;
 import com.example.parceldelivery.service.DeliveryService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import java.net.URI;
 import java.util.List;
@@ -34,6 +36,12 @@ public class DeliveryController {
             @RequestParam(required = false) @Positive Long parcelId,
             @RequestParam(required = false) @Positive Long routeId) {
         return service.getAll(status, parcelId, routeId);
+    }
+
+    @GetMapping("/intake")
+    public List<IntakeResponse> intake(@RequestParam(required = false) @Positive Long parcelId,
+            @RequestParam(defaultValue = "30") @Positive @Max(100) int limit) {
+        return service.intake(parcelId, limit);
     }
 
     @GetMapping("/{id}")
