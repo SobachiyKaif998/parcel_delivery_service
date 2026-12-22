@@ -1,0 +1,447 @@
+{
+  "info": {
+    "name": "LR2_student1 • Сервис доставки посылок",
+    "description": "Запускайте всю коллекцию через Run. Исходные данные создаются заново. Для асинхронных проверок предусмотрено до 40 повторов.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Регистрация посылки (201)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/parcels",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"senderName\": \"Иван Иванов\",\n  \"senderPhone\": \"+79990000001\",\n  \"senderCity\": \"Москва-{{runId}}\",\n  \"senderAddress\": \"Почтовая, 1\",\n  \"recipientName\": \"Анна Петрова\",\n  \"recipientPhone\": \"+79990000002\",\n  \"recipientCity\": \"Казань\",\n  \"recipientAddress\": \"Центральная, 4\",\n  \"weight\": 3.5,\n  \"length\": 21,\n  \"width\": 15,\n  \"height\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"runId\", Date.now().toString(36) + Math.random().toString(36).slice(2, 6));",
+              "[\"tries\",\"pid\",\"rid\",\"did\",\"number\",\"otherId\",\"cursor\",\"slowId\",\"lightId\"].forEach(k => pm.collectionVariables.unset(k));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Регистрация посылки\", () => { pm.expect(data.status).to.eql(\"REGISTERED\"); pm.expect(data.trackingNumber).to.match(/^PD-[A-F0-9]{32}$/); });",
+              "  vars.set(\"pid\", data.id); vars.set(\"number\", data.trackingNumber);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "02. Активный маршрут (201)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/routes",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Экспресс {{runId}}\",\n  \"originCity\": \"Москва-{{runId}}\",\n  \"destinationCity\": \"Казань\",\n  \"estimatedDays\": 3,\n  \"maxWeight\": 20\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Активный маршрут\", () => { pm.expect(data.active).to.eql(true); });",
+              "  vars.set(\"rid\", data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "03. Проверка полей посылки (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Проверка полей посылки\", () => { pm.expect(data.status).to.eql(\"REGISTERED\"); pm.expect(data.weight).to.eql(3.5); pm.expect(data.trackingNumber).to.eql(vars.get(\"number\")); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "04. Изменение веса (200)",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"senderName\": \"Иван Иванов\",\n  \"senderPhone\": \"+79990000001\",\n  \"senderCity\": \"Москва-{{runId}}\",\n  \"senderAddress\": \"Почтовая, 1\",\n  \"recipientName\": \"Анна Петрова\",\n  \"recipientPhone\": \"+79990000002\",\n  \"recipientCity\": \"Казань\",\n  \"recipientAddress\": \"Центральная, 4\",\n  \"weight\": 4.25,\n  \"length\": 21,\n  \"width\": 15,\n  \"height\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Изменение веса\", () => { pm.expect(data.weight).to.eql(4.25); pm.expect(data.trackingNumber).to.eql(vars.get(\"number\")); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "05. Отрицательный вес (400)",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"senderName\": \"Иван Иванов\",\n  \"senderPhone\": \"+79990000001\",\n  \"senderCity\": \"Москва-{{runId}}\",\n  \"senderAddress\": \"Почтовая, 1\",\n  \"recipientName\": \"Анна Петрова\",\n  \"recipientPhone\": \"+79990000002\",\n  \"recipientCity\": \"Казань\",\n  \"recipientAddress\": \"Центральная, 4\",\n  \"weight\": -2,\n  \"length\": 21,\n  \"width\": 15,\n  \"height\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "if (pm.response.code === 400) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Отрицательный вес\", () => { pm.expect(data.fieldErrors).to.have.property(\"weight\"); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "06. После ошибки вес не изменился (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"После ошибки вес не изменился\", () => { pm.expect(data.weight).to.eql(4.25); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "07. Регистр и пробелы в названии города (409)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/routes",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Экспресс {{runId}}\",\n  \"originCity\": \"Москва-{{runId}}\",\n  \"destinationCity\": \"  москва-{{runId}} \",\n  \"estimatedDays\": 3,\n  \"maxWeight\": 20\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "if (pm.response.code === 409) {",
+              "  const data = pm.response.json();",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "08. Запрет менять направление (409)",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/routes/{{rid}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Экспресс {{runId}}\",\n  \"originCity\": \"Москва-{{runId}}\",\n  \"destinationCity\": \"Пенза\",\n  \"estimatedDays\": 3,\n  \"maxWeight\": 20,\n  \"active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "if (pm.response.code === 409) {",
+              "  const data = pm.response.json();",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "09. Направление сохранено (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/routes/{{rid}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Направление сохранено\", () => { pm.expect(data.destinationCity).to.eql(\"Казань\"); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "10. Новая посылка для отдельной проверки (201)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/parcels",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"senderName\": \"Иван Иванов\",\n  \"senderPhone\": \"+79990000001\",\n  \"senderCity\": \"Москва-{{runId}}\",\n  \"senderAddress\": \"Почтовая, 1\",\n  \"recipientName\": \"Анна Петрова\",\n  \"recipientPhone\": \"+79990000002\",\n  \"recipientCity\": \"Казань\",\n  \"recipientAddress\": \"Центральная, 4\",\n  \"weight\": 3.5,\n  \"length\": 21,\n  \"width\": 15,\n  \"height\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Новая посылка для отдельной проверки\", () => { pm.expect(data.status).to.eql(\"REGISTERED\"); pm.expect(data.trackingNumber).to.match(/^PD-[A-F0-9]{32}$/); });",
+              "  vars.set(\"otherId\", data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "11. Удаление второй посылки (204)",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/parcels/{{otherId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "if (pm.response.code === 204) {",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "12. Поиск после удаления (404)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{otherId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "if (pm.response.code === 404) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Поиск после удаления\", () => { pm.expect(data.status).to.eql(404); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "13. Посылка для проверки после перезапуска (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Посылка для проверки после перезапуска\", () => { pm.expect(data.weight).to.eql(4.25); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    }
+  ]
+}

@@ -1,17 +1,17 @@
 package com.example.parceldelivery;
 
-import com.example.parceldelivery.config.BusinessOperationLock;
 import com.example.parceldelivery.dto.request.ParcelCreateRequest;
 import com.example.parceldelivery.dto.request.ParcelUpdateRequest;
 import com.example.parceldelivery.dto.request.RouteCreateRequest;
 import com.example.parceldelivery.dto.request.RouteUpdateRequest;
 import com.example.parceldelivery.exception.BusinessConflictException;
 import com.example.parceldelivery.exception.ResourceNotFoundException;
-import com.example.parceldelivery.repository.memory.InMemoryDeliveryRouteRepository;
-import com.example.parceldelivery.repository.memory.InMemoryParcelRepository;
 import com.example.parceldelivery.service.DeliveryRouteService;
 import com.example.parceldelivery.service.ParcelService;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
 
 import static com.example.parceldelivery.entity.ParcelStatus.*;
 import static java.math.BigDecimal.ONE;
@@ -19,10 +19,11 @@ import static java.math.BigDecimal.TEN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+@SpringBootTest
+@Transactional
 class ParcelModuleTest {
-    private final BusinessOperationLock lock = new BusinessOperationLock();
-    private final ParcelService parcels = new ParcelService(new InMemoryParcelRepository(), lock);
-    private final DeliveryRouteService routes = new DeliveryRouteService(new InMemoryDeliveryRouteRepository(), lock);
+    @Autowired ParcelService parcels;
+    @Autowired DeliveryRouteService routes;
     private final ParcelCreateRequest parcel = new ParcelCreateRequest(
             "Иван", "+79990000001", "Москва", "Адрес 1",
             "Анна", "+79990000002", "Казань", "Адрес 2", ONE, TEN, TEN, TEN);
@@ -37,8 +38,8 @@ class ParcelModuleTest {
         var second = parcels.create(parcel);
         assertThat(first.trackingNumber()).isNotBlank().isNotEqualTo(second.trackingNumber());
         assertThat(parcels.getByTrackingNumber(first.trackingNumber())).isEqualTo(first);
-        assertThat(parcels.getAll(REGISTERED, "москва", "Казань")).containsExactly(first, second);
-        assertThat(parcels.getAll(ACCEPTED, null, null)).isEmpty();
+        assertThat(parcels.getAll(REGISTERED, "москва", "Казань")).containsSubsequence(first, second);
+        assertThat(parcels.getAll(ACCEPTED, null, null)).doesNotContain(first, second);
     }
 
     @Test
@@ -55,7 +56,7 @@ class ParcelModuleTest {
     @Test
     void acceptedParcelCannotBeEditedOrDeleted() {
         Long id = parcels.create(parcel).id();
-        lock.execute(() -> parcels.updateStatus(id, REGISTERED, ACCEPTED));
+        parcels.updateStatus(id, REGISTERED, ACCEPTED);
         assertThrows(BusinessConflictException.class, () -> parcels.update(id, change));
         assertThrows(BusinessConflictException.class, () -> parcels.delete(id));
         assertThat(parcels.getById(id).weight()).isEqualTo(ONE);
@@ -100,8 +101,8 @@ class ParcelModuleTest {
         assertThat(original.active()).isTrue();
         var changed = new RouteUpdateRequest("Экспресс", "Москва", "Казань", "", 3, TEN, false);
         var disabled = routes.update(original.id(), changed);
-        assertThat(routes.getAll(null, null, true)).isEmpty();
-        assertThat(routes.getAll("москва", "Казань", false)).containsExactly(disabled);
-        assertThat(routes.getAll(null, "Тула", null)).isEmpty();
+        assertThat(routes.getAll(null, null, true)).extracting(r -> r.id()).doesNotContain(original.id());
+        assertThat(routes.getAll("москва", "Казань", false)).contains(disabled);
+        assertThat(routes.getAll(null, "Тула", null)).doesNotContain(disabled);
     }
 }
