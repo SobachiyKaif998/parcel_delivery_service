@@ -1,0 +1,180 @@
+@baseUrl = http://localhost:8080
+@parcelId = {{createParcel.response.body.$.id}}
+@routeId = {{createRoute.response.body.$.id}}
+
+### 1. Регистрация посылки (201)
+# @name createParcel
+POST {{baseUrl}}/api/parcels
+Content-Type: application/json
+
+{
+  "senderName": "Иван Иванов",
+  "senderPhone": "+79990000001",
+  "senderCity": "Москва",
+  "senderAddress": "ул. Примерная, 10",
+  "recipientName": "Анна Петрова",
+  "recipientPhone": "+79990000002",
+  "recipientCity": "Казань",
+  "recipientAddress": "ул. Примерная, 20",
+  "weight": 3.5,
+  "length": 30,
+  "width": 20,
+  "height": 15
+}
+
+### 2. Все посылки (200)
+GET {{baseUrl}}/api/parcels
+
+### 3. Поиск по ID (200)
+GET {{baseUrl}}/api/parcels/{{parcelId}}
+
+### 4. Поиск зарегистрированных посылок (200)
+GET {{baseUrl}}/api/parcels?status=REGISTERED
+
+### 5. Изменение веса (200)
+PUT {{baseUrl}}/api/parcels/{{parcelId}}
+Content-Type: application/json
+
+{
+  "senderName": "Иван Иванов",
+  "senderPhone": "+79990000001",
+  "senderCity": "Москва",
+  "senderAddress": "ул. Примерная, 10",
+  "recipientName": "Анна Петрова",
+  "recipientPhone": "+79990000002",
+  "recipientCity": "Казань",
+  "recipientAddress": "ул. Примерная, 20",
+  "weight": 4.2,
+  "length": 30,
+  "width": 20,
+  "height": 15
+}
+
+### 6. Отрицательный вес (400)
+POST {{baseUrl}}/api/parcels
+Content-Type: application/json
+
+{
+  "senderName": "Иван Иванов",
+  "senderPhone": "+79990000001",
+  "senderCity": "Москва",
+  "senderAddress": "ул. Примерная, 10",
+  "recipientName": "Анна Петрова",
+  "recipientPhone": "+79990000002",
+  "recipientCity": "Казань",
+  "recipientAddress": "ул. Примерная, 20",
+  "weight": -5,
+  "length": 30,
+  "width": 20,
+  "height": 15
+}
+
+### 7. Неизвестный ID (404)
+GET {{baseUrl}}/api/parcels/999999999
+
+### 8. Недопустимый статус (400)
+GET {{baseUrl}}/api/parcels?status=UNKNOWN
+
+### 9. Создание маршрута (201)
+# @name createRoute
+POST {{baseUrl}}/api/routes
+Content-Type: application/json
+
+{
+  "name": "Москва — Казань",
+  "originCity": "Москва",
+  "destinationCity": "Казань",
+  "description": "Наземная доставка",
+  "estimatedDays": 3,
+  "maxWeight": 20
+}
+
+### 10. Все маршруты (200)
+GET {{baseUrl}}/api/routes
+
+### 11. Маршрут по ID (200)
+GET {{baseUrl}}/api/routes/{{routeId}}
+
+### 12. Отключение маршрута (200)
+PUT {{baseUrl}}/api/routes/{{routeId}}
+Content-Type: application/json
+
+{
+  "name": "Москва — Казань",
+  "originCity": "Москва",
+  "destinationCity": "Казань",
+  "description": "Наземная доставка",
+  "estimatedDays": 4,
+  "maxWeight": 20,
+  "active": false
+}
+
+### 13. Активные маршруты (200)
+GET {{baseUrl}}/api/routes?active=true
+
+### 14. Запрет изменения города (409)
+PUT {{baseUrl}}/api/routes/{{routeId}}
+Content-Type: application/json
+
+{
+  "name": "Москва — Казань",
+  "originCity": "Москва",
+  "destinationCity": "Тула",
+  "description": "Наземная доставка",
+  "estimatedDays": 3,
+  "maxWeight": 20,
+  "active": true
+}
+
+### 15. Совпадающие города (409)
+POST {{baseUrl}}/api/routes
+Content-Type: application/json
+
+{
+  "name": "Москва — Казань",
+  "originCity": "Москва",
+  "destinationCity": "Москва",
+  "description": "Наземная доставка",
+  "estimatedDays": 3,
+  "maxWeight": 20
+}
+
+### 16. Включение маршрута (200)
+PUT {{baseUrl}}/api/routes/{{routeId}}
+Content-Type: application/json
+
+{
+  "name": "Москва — Казань",
+  "originCity": "Москва",
+  "destinationCity": "Казань",
+  "description": "Наземная доставка",
+  "estimatedDays": 3,
+  "maxWeight": 20,
+  "active": true
+}
+
+### 17. Удаление посылки (204)
+DELETE {{baseUrl}}/api/parcels/{{parcelId}}
+
+### 18. Поиск удалённой посылки (404)
+GET {{baseUrl}}/api/parcels/{{parcelId}}
+
+### 19. Новая посылка для модуля доставки (201)
+# @name secondParcel
+POST {{baseUrl}}/api/parcels
+Content-Type: application/json
+
+{
+  "senderName": "Иван Иванов",
+  "senderPhone": "+79990000001",
+  "senderCity": "Москва",
+  "senderAddress": "ул. Примерная, 10",
+  "recipientName": "Анна Петрова",
+  "recipientPhone": "+79990000002",
+  "recipientCity": "Казань",
+  "recipientAddress": "ул. Примерная, 20",
+  "weight": 3.5,
+  "length": 30,
+  "width": 20,
+  "height": 15
+}
