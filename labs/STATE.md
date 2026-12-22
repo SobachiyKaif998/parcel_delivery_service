@@ -1,6 +1,6 @@
-# Сервис доставки посылок · LR3_student1
+# Сервис доставки посылок · LR3_student2
 
-Вариант 14. Текущий этап — Кэш посылок и маршрутов. Исходные README.md и docs/student2.md относятся к ЛР1. Для текущей версии используйте команды ниже из каталога с pom.xml.
+Вариант 14. Текущий этап — Кэш доставок и отслеживания. Исходные README.md и docs/student2.md относятся к ЛР1. Для текущей версии используйте команды ниже из каталога с pom.xml.
 
 ## Запуск
 
@@ -13,12 +13,13 @@ mvn clean verify
 java -jar target/parcel-delivery-service-0.0.1-SNAPSHOT.jar
 ```
 
-В тестах по умолчанию используется изолированная база H2. Ожидается 35 тестов. При обычном запуске Flyway обновит PostgreSQL. Проверка приложения доступна по http://127.0.0.1:8080/api/parcels . Запустите текущую коллекцию целиком через Postman Runner.
+В тестах по умолчанию используется изолированная база H2. Ожидается 37 тестов. При обычном запуске Flyway обновит PostgreSQL. Проверка приложения доступна по http://127.0.0.1:8080/api/parcels . Запустите текущую коллекцию целиком через Postman Runner.
 
 | Этап | Задача | Коллекция |
 |---|---|---|
 | LR2_student1 | Схема PostgreSQL, посылки и маршруты | `requests/LR2_student1.postman_collection.json` |
 | LR2_student2 | Транзакции доставки и история | `requests/LR2_student2.postman_collection.json` |
 | LR3_student1 | Кэш посылок и маршрутов | `requests/LR3_student1.postman_collection.json` |
+| LR3_student2 | Кэш доставок и отслеживания | `requests/LR3_student2.postman_collection.json` |
 
 Остановка приложения — Ctrl+C. Для остановки контейнеров без удаления данных выполните `docker compose stop`.

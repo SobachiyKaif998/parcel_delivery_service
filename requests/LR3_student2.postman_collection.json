@@ -1,0 +1,743 @@
+{
+  "info": {
+    "name": "LR3_student2 • Сервис доставки посылок",
+    "description": "Запускайте всю коллекцию через Run. Исходные данные создаются заново. Для асинхронных проверок предусмотрено до 40 повторов.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Регистрация посылки (201)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/parcels",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"senderName\": \"Иван Иванов\",\n  \"senderPhone\": \"+79990000001\",\n  \"senderCity\": \"Москва-{{runId}}\",\n  \"senderAddress\": \"Почтовая, 1\",\n  \"recipientName\": \"Анна Петрова\",\n  \"recipientPhone\": \"+79990000002\",\n  \"recipientCity\": \"Казань\",\n  \"recipientAddress\": \"Центральная, 4\",\n  \"weight\": 3.5,\n  \"length\": 21,\n  \"width\": 15,\n  \"height\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"runId\", Date.now().toString(36) + Math.random().toString(36).slice(2, 6));",
+              "[\"tries\",\"pid\",\"rid\",\"did\",\"number\",\"otherId\",\"cursor\",\"slowId\",\"lightId\"].forEach(k => pm.collectionVariables.unset(k));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Регистрация посылки\", () => { pm.expect(data.status).to.eql(\"REGISTERED\"); pm.expect(data.trackingNumber).to.match(/^PD-[A-F0-9]{32}$/); });",
+              "  vars.set(\"pid\", data.id); vars.set(\"number\", data.trackingNumber);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "02. Активный маршрут (201)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/routes",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Экспресс {{runId}}\",\n  \"originCity\": \"Москва-{{runId}}\",\n  \"destinationCity\": \"Казань\",\n  \"estimatedDays\": 3,\n  \"maxWeight\": 20\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Активный маршрут\", () => { pm.expect(data.active).to.eql(true); });",
+              "  vars.set(\"rid\", data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "03. До оформления ID MISS (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}/tracking",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis MISS\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"MISS\"));",
+              "  pm.test(\"До оформления ID MISS\", () => { pm.expect(data.status).to.eql(\"REGISTERED\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "04. До оформления ID HIT (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}/tracking",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis HIT\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"HIT\"));",
+              "  pm.test(\"До оформления ID HIT\", () => { pm.expect(data.status).to.eql(\"REGISTERED\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "05. До оформления Трек-номер MISS (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/tracking/{{number}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis MISS\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"MISS\"));",
+              "  pm.test(\"До оформления Трек-номер MISS\", () => { pm.expect(data.status).to.eql(\"REGISTERED\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "06. До оформления Трек-номер HIT (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/tracking/{{number}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis HIT\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"HIT\"));",
+              "  pm.test(\"До оформления Трек-номер HIT\", () => { pm.expect(data.status).to.eql(\"REGISTERED\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "07. До оформления Посылка MISS (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis MISS\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"MISS\"));",
+              "  pm.test(\"До оформления Посылка MISS\", () => { pm.expect(data.status).to.eql(\"REGISTERED\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "08. До оформления Посылка HIT (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis HIT\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"HIT\"));",
+              "  pm.test(\"До оформления Посылка HIT\", () => { pm.expect(data.status).to.eql(\"REGISTERED\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "09. Оформление доставки (201)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/deliveries",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"parcelId\": {{pid}},\n  \"routeId\": {{rid}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Оформление доставки\", () => { pm.expect(data.status).to.eql(\"ACCEPTED\"); pm.expect(data.parcelId).to.eql(Number(vars.get(\"pid\"))); pm.expect(data.estimatedDeliveryDate).to.be.a(\"string\"); });",
+              "  vars.set(\"did\", data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "10. ID MISS (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}/tracking",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis MISS\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"MISS\"));",
+              "  pm.test(\"ID MISS\", () => { pm.expect(data.status).to.eql(\"ACCEPTED\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "11. ID HIT (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}/tracking",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis HIT\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"HIT\"));",
+              "  pm.test(\"ID HIT\", () => { pm.expect(data.status).to.eql(\"ACCEPTED\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "12. Трек-номер MISS (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/tracking/{{number}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis MISS\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"MISS\"));",
+              "  pm.test(\"Трек-номер MISS\", () => { pm.expect(data.status).to.eql(\"ACCEPTED\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "13. Трек-номер HIT (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/tracking/{{number}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis HIT\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"HIT\"));",
+              "  pm.test(\"Трек-номер HIT\", () => { pm.expect(data.status).to.eql(\"ACCEPTED\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "14. Посылка MISS (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis MISS\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"MISS\"));",
+              "  pm.test(\"Посылка MISS\", () => { pm.expect(data.status).to.eql(\"ACCEPTED\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "15. Посылка HIT (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis HIT\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"HIT\"));",
+              "  pm.test(\"Посылка HIT\", () => { pm.expect(data.status).to.eql(\"ACCEPTED\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "16. Доставка MISS (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/deliveries/{{did}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis MISS\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"MISS\"));",
+              "  pm.test(\"Доставка MISS\", () => { pm.expect(data.status).to.eql(\"ACCEPTED\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "17. Доставка HIT (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/deliveries/{{did}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis HIT\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"HIT\"));",
+              "  pm.test(\"Доставка HIT\", () => { pm.expect(data.status).to.eql(\"ACCEPTED\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "18. Переход в DELIVERED (409)",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/deliveries/{{did}}/status",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"DELIVERED\",\n  \"location\": \"Казань\",\n  \"description\": \"Операция DELIVERED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "if (pm.response.code === 409) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Переход в DELIVERED\", () => { pm.expect(data.status).to.eql(409); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "19. Отказ сохраняет историю (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/tracking/{{number}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis HIT\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"HIT\"));",
+              "  pm.test(\"Отказ сохраняет историю\", () => { pm.expect(data.status).to.eql(\"ACCEPTED\"); pm.expect(data.history).to.have.lengthOf(1); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "20. Переход в IN_TRANSIT (200)",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/deliveries/{{did}}/status",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"IN_TRANSIT\",\n  \"location\": \"Склад A\",\n  \"description\": \"Операция IN_TRANSIT\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Переход в IN_TRANSIT\", () => { pm.expect(data.status).to.eql(\"IN_TRANSIT\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "21. После отправки ID (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}/tracking",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis MISS\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"MISS\"));",
+              "  pm.test(\"После отправки ID\", () => { pm.expect(data.status).to.eql(\"IN_TRANSIT\"); pm.expect(data.history).to.have.lengthOf(2); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "22. После отправки Трек-номер (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/tracking/{{number}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis MISS\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"MISS\"));",
+              "  pm.test(\"После отправки Трек-номер\", () => { pm.expect(data.status).to.eql(\"IN_TRANSIT\"); pm.expect(data.history).to.have.lengthOf(2); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "23. После отправки Посылка (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis MISS\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"MISS\"));",
+              "  pm.test(\"После отправки Посылка\", () => { pm.expect(data.status).to.eql(\"IN_TRANSIT\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "24. После отправки Доставка (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/deliveries/{{did}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis MISS\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"MISS\"));",
+              "  pm.test(\"После отправки Доставка\", () => { pm.expect(data.status).to.eql(\"IN_TRANSIT\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "25. Повторная история (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}/tracking",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Redis HIT\", () => pm.expect(pm.response.headers.get(\"X-Cache\")).to.eql(\"HIT\"));",
+              "  pm.test(\"Повторная история\", () => { pm.expect(data.status).to.eql(\"IN_TRANSIT\"); pm.expect(data.history).to.have.lengthOf(2); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    }
+  ]
+}

@@ -1,22 +1,27 @@
 package com.example.parceldelivery.controller;
 
+import com.example.parceldelivery.cache.DeliveryCache;
 import com.example.parceldelivery.dto.request.*;
 import com.example.parceldelivery.dto.response.DeliveryResponse;
 import com.example.parceldelivery.entity.ParcelStatus;
 import com.example.parceldelivery.service.DeliveryService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
 import java.net.URI;
 import java.util.List;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/deliveries")
 public class DeliveryController {
     private final DeliveryService service;
+    private final DeliveryCache cache;
 
-    public DeliveryController(DeliveryService service) { this.service = service; }
+    public DeliveryController(DeliveryService service, DeliveryCache cache) {
+        this.service = service;
+        this.cache = cache;
+    }
 
     @PostMapping
     public ResponseEntity<DeliveryResponse> create(@Valid @RequestBody DeliveryCreateRequest request) {
@@ -32,7 +37,9 @@ public class DeliveryController {
     }
 
     @GetMapping("/{id}")
-    public DeliveryResponse getById(@PathVariable @Positive Long id) { return service.getById(id); }
+    public ResponseEntity<DeliveryResponse> getById(@PathVariable @Positive Long id) {
+        return cache.delivery(id, () -> service.getById(id));
+    }
 
     @PatchMapping("/{id}/status")
     public DeliveryResponse updateStatus(@PathVariable @Positive Long id,
