@@ -1,5 +1,6 @@
 package com.example.parceldelivery.service;
 
+import com.example.parceldelivery.cache.CatalogCache.RouteChanged;
 import com.example.parceldelivery.dto.request.*;
 import com.example.parceldelivery.dto.response.RouteResponse;
 import com.example.parceldelivery.entity.DeliveryRoute;
@@ -7,6 +8,7 @@ import com.example.parceldelivery.exception.*;
 import com.example.parceldelivery.repository.DeliveryRouteRepository;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,8 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DeliveryRouteService {
     private final DeliveryRouteRepository repository;
+    private final ApplicationEventPublisher events;
 
-    public DeliveryRouteService(DeliveryRouteRepository repository) {
+    public DeliveryRouteService(DeliveryRouteRepository repository, ApplicationEventPublisher events) {
+        this.events = events;
         this.repository = repository;
     }
 
@@ -29,7 +33,7 @@ public class DeliveryRouteService {
         DeliveryRoute route = new DeliveryRoute(null, request.name().strip(),
                 origin, destination, description(request.description()), request.estimatedDays(),
                 request.maxWeight(), true);
-        return toResponse(repository.save(route));
+        return save(route);
     }
 
     @Transactional(readOnly = true)
@@ -53,7 +57,7 @@ public class DeliveryRouteService {
         DeliveryRoute updated = new DeliveryRoute(old.id(), request.name().strip(), old.originCity(),
                 old.destinationCity(), description(request.description()), request.estimatedDays(),
                 request.maxWeight(), request.active());
-        return toResponse(repository.save(updated));
+        return save(updated);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -76,6 +80,12 @@ public class DeliveryRouteService {
     }
 
     private String description(String value) { return value == null ? null : value.strip(); }
+
+    private RouteResponse save(DeliveryRoute value) {
+        DeliveryRoute saved = repository.save(value);
+        events.publishEvent(new RouteChanged(saved.id()));
+        return toResponse(saved);
+    }
 
     private RouteResponse toResponse(DeliveryRoute r) {
         return new RouteResponse(r.id(), r.name(), r.originCity(), r.destinationCity(), r.description(),
