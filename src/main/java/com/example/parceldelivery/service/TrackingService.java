@@ -2,8 +2,10 @@ package com.example.parceldelivery.service;
 
 import com.example.parceldelivery.dto.response.*;
 import com.example.parceldelivery.entity.TrackingRecord;
+import com.example.parceldelivery.exception.ResourceNotFoundException;
 import com.example.parceldelivery.repository.*;
 import java.util.List;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +31,15 @@ public class TrackingService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public TrackingResponse getByTrackingNumber(String number) {
         return build(parcels.getByTrackingNumber(number));
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<TrackingRecordResponse> history(Long deliveryId, Long afterId, int limit) {
+        if (!deliveries.existsById(deliveryId)) {
+            throw new ResourceNotFoundException("Delivery not found: " + deliveryId);
+        }
+        return tracking.afterId(deliveryId, afterId, PageRequest.of(0, limit))
+                .stream().map(this::toResponse).toList();
     }
 
     private TrackingResponse build(ParcelResponse parcel) {

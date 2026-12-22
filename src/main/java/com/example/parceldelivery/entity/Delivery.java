@@ -9,7 +9,16 @@ import java.time.LocalDate;
 public class Delivery {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    // The FK fields own writes. Associations let JPQL navigate without extra lookups.
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "parcel_id", insertable = false, updatable = false)
+    private Parcel parcel;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "route_id", insertable = false, updatable = false)
+    private DeliveryRoute route;
+    @Column(name = "parcel_id")
     private Long parcelId;
+    @Column(name = "route_id")
     private Long routeId;
     private Instant createdAt;
     private Instant dispatchedAt;
@@ -42,10 +51,10 @@ public class Delivery {
     public Instant deliveredAt() { return deliveredAt; }
     public ParcelStatus status() { return status; }
 
-    public Delivery withStatus(ParcelStatus next, Instant timestamp) {
-        return new Delivery(id, parcelId, routeId, createdAt,
-                next == ParcelStatus.IN_TRANSIT ? timestamp : dispatchedAt,
-                estimatedDeliveryDate,
-                next == ParcelStatus.DELIVERED ? timestamp : deliveredAt, next);
+    public void advance(ParcelStatus next, Instant timestamp) {
+        if (!status.canTransitionTo(next)) throw new IllegalStateException("Invalid transition");
+        status = next;
+        if (next == ParcelStatus.IN_TRANSIT) dispatchedAt = timestamp;
+        if (next == ParcelStatus.DELIVERED) deliveredAt = timestamp;
     }
 }
