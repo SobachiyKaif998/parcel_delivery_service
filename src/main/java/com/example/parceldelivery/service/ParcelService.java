@@ -1,100 +1,129 @@
 package com.example.parceldelivery.service;
 
-import com.example.parceldelivery.config.BusinessOperationLock;
-import com.example.parceldelivery.dto.request.ParcelCreateRequest;
-import com.example.parceldelivery.dto.request.ParcelUpdateRequest;
+import com.example.parceldelivery.dto.request.*;
 import com.example.parceldelivery.dto.response.ParcelResponse;
-import com.example.parceldelivery.entity.Parcel;
-import com.example.parceldelivery.entity.ParcelStatus;
-import com.example.parceldelivery.exception.BusinessConflictException;
-import com.example.parceldelivery.exception.ResourceNotFoundException;
+import com.example.parceldelivery.entity.*;
+import com.example.parceldelivery.exception.*;
 import com.example.parceldelivery.repository.ParcelRepository;
-import org.springframework.stereotype.Service;
-
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ParcelService {
     private final ParcelRepository repository;
-    private final BusinessOperationLock lock;
 
-    public ParcelService(ParcelRepository repository, BusinessOperationLock lock) {
+    public ParcelService(ParcelRepository repository) {
         this.repository = repository;
-        this.lock = lock;
     }
 
+    @Transactional
     public ParcelResponse create(ParcelCreateRequest request) {
-        return lock.execute(() -> {
-            Long id = repository.nextId();
-            String number = "PCL-" + id + "-" + UUID.randomUUID();
-            return saveRegistered(id, number, Instant.now(), request);
-        });
+        Parcel parcel = new Parcel(null, uniqueTrackingNumber(),
+                request.senderName().strip(), request.senderPhone(), request.senderCity().strip(),
+                request.senderAddress().strip(), request.recipientName().strip(), request.recipientPhone(),
+                request.recipientCity().strip(), request.recipientAddress().strip(),
+                request.weight(), request.length(), request.width(), request.height(),
+                ParcelStatus.REGISTERED, Instant.now().truncatedTo(ChronoUnit.MICROS));
+        return toResponse(repository.save(parcel));
     }
 
-    public ParcelResponse getById(Long id) {
-        return ParcelResponse.from(requireParcel(id));
-    }
-
-    public ParcelResponse getByTrackingNumber(String trackingNumber) {
-        return repository.findByTrackingNumber(trackingNumber.strip())
-                .map(ParcelResponse::from)
-                .orElseThrow(() -> new ResourceNotFoundException("Parcel not found"));
-    }
-
+    @Transactional(readOnly = true)
     public List<ParcelResponse> getAll(ParcelStatus status, String senderCity, String recipientCity) {
-        return repository.findAll().stream()
-                .filter(p -> status == null || p.status() == status)
-                .filter(p -> senderCity == null || p.senderCity().equalsIgnoreCase(senderCity.strip()))
-                .filter(p -> recipientCity == null || p.recipientCity().equalsIgnoreCase(recipientCity.strip()))
-                .map(ParcelResponse::from)
-                .toList();
+        return repository.search(status, city(senderCity), city(recipientCity)).stream()
+                .map(this::toResponse).toList();
     }
 
+    @Transactional(readOnly = true)
+    public ParcelResponse getById(Long id) {
+        return toResponse(requireParcel(id));
+    }
+
+    // Public Java contract for student 2; not exposed as an endpoint by this module.
+    @Transactional(readOnly = true)
+    public ParcelResponse getByTrackingNumber(String trackingNumber) {
+        return toResponse(repository.findByTrackingNumber(trackingNumber.strip().toUpperCase(Locale.ROOT))
+                .orElseThrow(() -> new ResourceNotFoundException("Parcel not found: " + trackingNumber)));
+    }
+
+    @Transactional
     public ParcelResponse update(Long id, ParcelUpdateRequest request) {
-        return lock.execute(() -> {
-            Parcel current = requireParcel(id);
-            requireRegistered(current);
-            return saveRegistered(id, current.trackingNumber(), current.createdAt(), request.asCreateRequest());
-        });
+        Parcel old = lockedParcel(id);
+        requireRegistered(old);
+        Parcel updated = new Parcel(old.id(), old.trackingNumber(),
+                request.senderName().strip(), request.senderPhone(), request.senderCity().strip(),
+                request.senderAddress().strip(), request.recipientName().strip(), request.recipientPhone(),
+                request.recipientCity().strip(), request.recipientAddress().strip(),
+                request.weight(), request.length(), request.width(), request.height(),
+                old.status(), old.createdAt());
+        return toResponse(repository.save(updated));
     }
 
+    @Transactional
     public void delete(Long id) {
-        lock.execute(() -> {
-            requireRegistered(requireParcel(id));
-            repository.deleteById(id);
-            return null;
-        });
+        requireRegistered(lockedParcel(id));
+        repository.deleteById(id);
     }
 
-    // Вызывается сервисом доставки. Клиент не может задать статус через PUT.
+    // Only the delivery module should call this method. No public REST status setter.
+    @Transactional
     public ParcelResponse updateStatus(Long id, ParcelStatus expected, ParcelStatus next) {
-        return lock.execute(() -> {
-            Parcel current = requireParcel(id);
-            if (current.status() != expected || !current.status().canTransitionTo(next)) {
-                throw new BusinessConflictException("Invalid status transition from " + current.status() + " to " + next);
-            }
-            return ParcelResponse.from(repository.save(current.withStatus(next)));
-        });
+        Parcel parcel = lockedParcel(id);
+        if (parcel.status() != expected || !parcel.status().canTransitionTo(next)) {
+            throw new BusinessConflictException("Invalid parcel status transition: "
+                    + parcel.status() + " -> " + next);
+        }
+        return toResponse(repository.save(parcel.withStatus(next)));
     }
 
-    private ParcelResponse saveRegistered(Long id, String number, Instant createdAt, ParcelCreateRequest r) {
-        Parcel parcel = new Parcel(id, number,
-                r.senderName().strip(), r.senderPhone(), r.senderCity().strip(), r.senderAddress().strip(),
-                r.recipientName().strip(), r.recipientPhone(), r.recipientCity().strip(), r.recipientAddress().strip(),
-                r.weight(), r.length(), r.width(), r.height(), ParcelStatus.REGISTERED, createdAt);
-        return ParcelResponse.from(repository.save(parcel));
+    @Transactional(propagation = Propagation.MANDATORY)
+    public ParcelResponse forUpdate(Long id) {
+        return toResponse(lockedParcel(id));
+    }
+
+    private Parcel lockedParcel(Long id) {
+        return repository.lockById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Parcel not found: " + id));
+    }
+
+    private String city(String value) {
+        return value == null ? null : value.strip().toLowerCase(Locale.ROOT);
     }
 
     private Parcel requireParcel(Long id) {
         return repository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Parcel " + id + " not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Parcel not found: " + id));
     }
 
     private void requireRegistered(Parcel parcel) {
         if (parcel.status() != ParcelStatus.REGISTERED) {
             throw new BusinessConflictException("Only REGISTERED parcels can be edited or deleted");
         }
+    }
+
+    private String uniqueTrackingNumber() {
+        String number;
+        do {
+            number = "PD-" + UUID.randomUUID().toString().replace("-", "").toUpperCase(Locale.ROOT);
+        } while (repository.findByTrackingNumber(number).isPresent());
+        return number;
+    }
+
+    private BigDecimal number(BigDecimal value) {
+        var normalized = value.stripTrailingZeros();
+        return normalized.scale() < 0 ? normalized.setScale(0) : normalized;
+    }
+
+    private ParcelResponse toResponse(Parcel p) {
+        return new ParcelResponse(p.id(), p.trackingNumber(), p.senderName(), p.senderPhone(),
+                p.senderCity(), p.senderAddress(), p.recipientName(), p.recipientPhone(),
+                p.recipientCity(), p.recipientAddress(), number(p.weight()), number(p.length()), number(p.width()), number(p.height()),
+                p.status(), p.createdAt());
     }
 }

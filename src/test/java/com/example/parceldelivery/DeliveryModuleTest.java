@@ -1,37 +1,29 @@
 package com.example.parceldelivery;
 
-import com.example.parceldelivery.config.BusinessOperationLock;
 import com.example.parceldelivery.dto.request.*;
 import com.example.parceldelivery.dto.response.*;
 import com.example.parceldelivery.entity.ParcelStatus;
 import com.example.parceldelivery.exception.*;
-import com.example.parceldelivery.repository.memory.*;
 import com.example.parceldelivery.service.*;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
-import java.time.ZoneOffset;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
 import static org.junit.jupiter.api.Assertions.*;
 
+@SpringBootTest
+@AutoConfigureMockMvc
 class DeliveryModuleTest {
-    private ParcelService parcels;
-    private DeliveryRouteService routes;
-    private DeliveryService deliveries;
-    private TrackingService tracking;
-
-    @BeforeEach
-    void setup() {
-        var lock = new BusinessOperationLock();
-        parcels = new ParcelService(new InMemoryParcelRepository(), lock);
-        routes = new DeliveryRouteService(new InMemoryDeliveryRouteRepository(), lock);
-        var repo = new InMemoryDeliveryRepository();
-        var records = new InMemoryTrackingRecordRepository();
-        deliveries = new DeliveryService(repo, records, parcels, routes, lock);
-        tracking = new TrackingService(parcels, repo, records, lock);
-    }
+    @Autowired private ParcelService parcels;
+    @Autowired private DeliveryRouteService routes;
+    @Autowired private DeliveryService deliveries;
+    @Autowired private TrackingService tracking;
 
     private BigDecimal d(String n) { return new BigDecimal(n); }
     private ParcelResponse parcel(String weight) {
@@ -60,7 +52,7 @@ class DeliveryModuleTest {
     @Test
     void trackingBeforeDeliveryAndUnknownParcel() {
         var p = parcel("3.5");
-        var t = tracking.getByTrackingNumber(p.trackingNumber().toLowerCase(java.util.Locale.ROOT));
+        var t = tracking.getByTrackingNumber(p.trackingNumber().toLowerCase(Locale.ROOT));
         assertEquals(ParcelStatus.REGISTERED, t.status());
         assertNull(t.deliveryId());
         assertNull(t.estimatedDeliveryDate());
@@ -206,4 +198,3 @@ class DeliveryModuleTest {
         assertEquals(ParcelStatus.ACCEPTED, parcels.getById(p.id()).status());
     }
 }
-

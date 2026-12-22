@@ -1,65 +1,84 @@
 package com.example.parceldelivery.service;
 
-import com.example.parceldelivery.config.BusinessOperationLock;
-import com.example.parceldelivery.dto.request.RouteCreateRequest;
-import com.example.parceldelivery.dto.request.RouteUpdateRequest;
+import com.example.parceldelivery.dto.request.*;
 import com.example.parceldelivery.dto.response.RouteResponse;
 import com.example.parceldelivery.entity.DeliveryRoute;
-import com.example.parceldelivery.exception.BusinessConflictException;
-import com.example.parceldelivery.exception.ResourceNotFoundException;
+import com.example.parceldelivery.exception.*;
 import com.example.parceldelivery.repository.DeliveryRouteRepository;
-import org.springframework.stereotype.Service;
-
 import java.util.List;
+import java.util.Locale;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class DeliveryRouteService {
     private final DeliveryRouteRepository repository;
-    private final BusinessOperationLock lock;
 
-    public DeliveryRouteService(DeliveryRouteRepository repository, BusinessOperationLock lock) {
+    public DeliveryRouteService(DeliveryRouteRepository repository) {
         this.repository = repository;
-        this.lock = lock;
     }
 
+    @Transactional
     public RouteResponse create(RouteCreateRequest request) {
         String origin = request.originCity().strip();
         String destination = request.destinationCity().strip();
         if (origin.equalsIgnoreCase(destination)) {
-            throw new BusinessConflictException("Origin and destination must be different cities");
+            throw new BusinessConflictException("Origin and destination must differ");
         }
-        return lock.execute(() -> {
-            DeliveryRoute route = new DeliveryRoute(repository.nextId(), request.name().strip(),
-                    origin, destination, request.description(), request.estimatedDays(), request.maxWeight(), true);
-            return RouteResponse.from(repository.save(route));
-        });
+        DeliveryRoute route = new DeliveryRoute(null, request.name().strip(),
+                origin, destination, description(request.description()), request.estimatedDays(),
+                request.maxWeight(), true);
+        return toResponse(repository.save(route));
     }
 
+    @Transactional(readOnly = true)
     public List<RouteResponse> getAll(String originCity, String destinationCity, Boolean active) {
-        return repository.findAll().stream()
-                .filter(r -> originCity == null || r.originCity().equalsIgnoreCase(originCity.strip()))
-                .filter(r -> destinationCity == null || r.destinationCity().equalsIgnoreCase(destinationCity.strip()))
-                .filter(r -> active == null || r.active() == active)
-                .map(RouteResponse::from)
-                .toList();
+        return repository.search(city(originCity), city(destinationCity), active).stream()
+                .map(this::toResponse).toList();
     }
 
+    @Transactional(readOnly = true)
     public RouteResponse getById(Long id) {
-        return repository.findById(id).map(RouteResponse::from)
-                .orElseThrow(() -> new ResourceNotFoundException("Route " + id + " not found"));
+        return toResponse(requireRoute(id));
     }
 
+    @Transactional
     public RouteResponse update(Long id, RouteUpdateRequest request) {
-        return lock.execute(() -> {
-            RouteResponse current = getById(id);
-            if (!current.originCity().equalsIgnoreCase(request.originCity().strip())
-                    || !current.destinationCity().equalsIgnoreCase(request.destinationCity().strip())) {
-                throw new BusinessConflictException("Route endpoints cannot be changed");
-            }
-            DeliveryRoute updated = new DeliveryRoute(id, request.name().strip(),
-                    current.originCity(), current.destinationCity(), request.description(),
-                    request.estimatedDays(), request.maxWeight(), request.active());
-            return RouteResponse.from(repository.save(updated));
-        });
+        DeliveryRoute old = lockedRoute(id);
+        if (!old.originCity().equalsIgnoreCase(request.originCity().strip())
+                || !old.destinationCity().equalsIgnoreCase(request.destinationCity().strip())) {
+            throw new BusinessConflictException("Route endpoints cannot be changed; create a new route");
+        }
+        DeliveryRoute updated = new DeliveryRoute(old.id(), request.name().strip(), old.originCity(),
+                old.destinationCity(), description(request.description()), request.estimatedDays(),
+                request.maxWeight(), request.active());
+        return toResponse(repository.save(updated));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public RouteResponse forUpdate(Long id) {
+        return toResponse(lockedRoute(id));
+    }
+
+    private DeliveryRoute lockedRoute(Long id) {
+        return repository.lockById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Route not found: " + id));
+    }
+
+    private String city(String value) {
+        return value == null ? null : value.strip().toLowerCase(Locale.ROOT);
+    }
+
+    private DeliveryRoute requireRoute(Long id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Route not found: " + id));
+    }
+
+    private String description(String value) { return value == null ? null : value.strip(); }
+
+    private RouteResponse toResponse(DeliveryRoute r) {
+        return new RouteResponse(r.id(), r.name(), r.originCity(), r.destinationCity(), r.description(),
+                r.estimatedDays(), r.maxWeight(), r.active());
     }
 }
