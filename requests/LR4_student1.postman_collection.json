@@ -1,0 +1,213 @@
+{
+  "info": {
+    "name": "LR4_student1 • Сервис доставки посылок",
+    "description": "Запускайте всю коллекцию через Run. Исходные данные создаются заново. Для асинхронных проверок предусмотрено до 40 повторов.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Регистрация посылки (201)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/parcels",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"senderName\": \"Иван Иванов\",\n  \"senderPhone\": \"+79990000001\",\n  \"senderCity\": \"Москва-{{runId}}\",\n  \"senderAddress\": \"Почтовая, 1\",\n  \"recipientName\": \"Анна Петрова\",\n  \"recipientPhone\": \"+79990000002\",\n  \"recipientCity\": \"Казань\",\n  \"recipientAddress\": \"Центральная, 4\",\n  \"weight\": 3.5,\n  \"length\": 21,\n  \"width\": 15,\n  \"height\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"runId\", Date.now().toString(36) + Math.random().toString(36).slice(2, 6));",
+              "[\"tries\",\"pid\",\"rid\",\"did\",\"number\",\"otherId\",\"cursor\",\"slowId\",\"lightId\"].forEach(k => pm.collectionVariables.unset(k));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Регистрация посылки\", () => { pm.expect(data.status).to.eql(\"REGISTERED\"); pm.expect(data.trackingNumber).to.match(/^PD-[A-F0-9]{32}$/); });",
+              "  vars.set(\"pid\", data.id); vars.set(\"number\", data.trackingNumber);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "02. Ожидание ParcelRegistered (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}/events",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  const tries = Number(vars.get(\"tries\") || 0);",
+              "  const ready = Boolean(data.some(x => x.type === \"ParcelRegistered\" && x.publishedAt));",
+              "  if (!ready && tries < 40) {",
+              "    vars.set(\"tries\", tries + 1);",
+              "    if (pm.execution && pm.execution.setNextRequest) pm.execution.setNextRequest(pm.info.requestName);",
+              "    else postman.setNextRequest(pm.info.requestName);",
+              "    setTimeout(() => {}, 400);",
+              "  } else {",
+              "    vars.unset(\"tries\");",
+              "    pm.test(\"Событие обработано в отведённое время\", () => pm.expect(ready).to.eql(true));",
+              "  pm.test(\"Ожидание ParcelRegistered\", () => { pm.expect(data).to.have.lengthOf(1); pm.expect(data.filter(x => x.type === \"ParcelRegistered\")).to.have.lengthOf(1); pm.expect(data.every(x => x.parcelId === Number(vars.get(\"pid\")))).to.eql(true); });",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "03. Статус сохранён синхронно (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Статус сохранён синхронно\", () => { pm.expect(data.status).to.eql(\"REGISTERED\");  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "04. Запрет клиентского назначения статуса (400)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/parcels",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"senderName\": \"Иван Иванов\",\n  \"senderPhone\": \"+79990000001\",\n  \"senderCity\": \"Москва-{{runId}}\",\n  \"senderAddress\": \"Почтовая, 1\",\n  \"recipientName\": \"Анна Петрова\",\n  \"recipientPhone\": \"+79990000002\",\n  \"recipientCity\": \"Казань\",\n  \"recipientAddress\": \"Центральная, 4\",\n  \"weight\": 3.5,\n  \"length\": 21,\n  \"width\": 15,\n  \"height\": 10,\n  \"status\": \"DELIVERED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "if (pm.response.code === 400) {",
+              "  const data = pm.response.json();",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "05. Одно событие после повторного чтения (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/{{pid}}/events",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Одно событие после повторного чтения\", () => { pm.expect(data).to.have.lengthOf(1); pm.expect(data[0].eventId).to.be.a(\"string\"); pm.expect(data[0].publishedAt).to.be.a(\"string\"); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "06. Неизвестная посылка (404)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/parcels/999999999/events",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const vars = pm.collectionVariables;",
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "if (pm.response.code === 404) {",
+              "  const data = pm.response.json();",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    }
+  ]
+}

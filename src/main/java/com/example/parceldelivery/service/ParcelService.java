@@ -4,6 +4,7 @@ import com.example.parceldelivery.cache.CatalogCache.ParcelChanged;
 import com.example.parceldelivery.dto.request.*;
 import com.example.parceldelivery.dto.response.ParcelResponse;
 import com.example.parceldelivery.entity.*;
+import com.example.parceldelivery.events.ParcelEvent;
 import com.example.parceldelivery.exception.*;
 import com.example.parceldelivery.repository.ParcelRepository;
 import java.math.BigDecimal;
@@ -35,7 +36,9 @@ public class ParcelService {
                 request.recipientCity().strip(), request.recipientAddress().strip(),
                 request.weight(), request.length(), request.width(), request.height(),
                 ParcelStatus.REGISTERED, Instant.now().truncatedTo(ChronoUnit.MICROS));
-        return save(parcel);
+        ParcelResponse result = save(parcel);
+        events.publishEvent(ParcelEvent.registered(result.id(), result.createdAt()));
+        return result;
     }
 
     @Transactional(readOnly = true)
