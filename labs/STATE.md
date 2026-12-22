@@ -1,6 +1,6 @@
-# Сервис доставки посылок · LR5_student1
+# Сервис доставки посылок · LR5_student2
 
-Вариант 14. Текущий этап — Реактивный подбор маршрута. Исходные README.md и docs/student2.md относятся к ЛР1. Для текущей версии используйте команды ниже из каталога с pom.xml.
+Вариант 14. Текущий этап — Сводка и поток статусов SSE. Исходные README.md и docs/student2.md относятся к ЛР1. Для текущей версии используйте команды ниже из каталога с pom.xml.
 
 ## Запуск
 
@@ -13,7 +13,7 @@ mvn clean verify
 java -jar target/parcel-delivery-service-0.0.1-SNAPSHOT.jar
 ```
 
-В тестах по умолчанию используется изолированная база H2. Ожидается 46 тестов. При обычном запуске Flyway обновит PostgreSQL. Проверка приложения доступна по http://127.0.0.1:8080/api/parcels . Запустите текущую коллекцию целиком через Postman Runner.
+В тестах по умолчанию используется изолированная база H2. Ожидается 50 тестов. При обычном запуске Flyway обновит PostgreSQL. Проверка приложения доступна по http://127.0.0.1:8080/api/parcels . Запустите текущую коллекцию целиком через Postman Runner.
 
 | Этап | Задача | Коллекция |
 |---|---|---|
@@ -24,5 +24,6 @@ java -jar target/parcel-delivery-service-0.0.1-SNAPSHOT.jar
 | LR4_student1 | Публикация регистрации и приём вручения | `requests/LR4_student1.postman_collection.json` |
 | LR4_student2 | Очередь приёма и событие вручения | `requests/LR4_student2.postman_collection.json` |
 | LR5_student1 | Реактивный подбор маршрута | `requests/LR5_student1.postman_collection.json` |
+| LR5_student2 | Сводка и поток статусов SSE | `requests/LR5_student2.postman_collection.json` |
 
 Остановка приложения — Ctrl+C. Для остановки контейнеров без удаления данных выполните `docker compose stop`.
