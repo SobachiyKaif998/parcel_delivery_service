@@ -1,5 +1,6 @@
 package com.example.parceldelivery.service;
 
+import com.example.parceldelivery.cache.CatalogCache.ParcelChanged;
 import com.example.parceldelivery.dto.request.*;
 import com.example.parceldelivery.dto.response.ParcelResponse;
 import com.example.parceldelivery.entity.*;
@@ -11,6 +12,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,8 +20,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ParcelService {
     private final ParcelRepository repository;
+    private final ApplicationEventPublisher events;
 
-    public ParcelService(ParcelRepository repository) {
+    public ParcelService(ParcelRepository repository, ApplicationEventPublisher events) {
+        this.events = events;
         this.repository = repository;
     }
 
@@ -31,7 +35,7 @@ public class ParcelService {
                 request.recipientCity().strip(), request.recipientAddress().strip(),
                 request.weight(), request.length(), request.width(), request.height(),
                 ParcelStatus.REGISTERED, Instant.now().truncatedTo(ChronoUnit.MICROS));
-        return toResponse(repository.save(parcel));
+        return save(parcel);
     }
 
     @Transactional(readOnly = true)
@@ -62,13 +66,15 @@ public class ParcelService {
                 request.recipientCity().strip(), request.recipientAddress().strip(),
                 request.weight(), request.length(), request.width(), request.height(),
                 old.status(), old.createdAt());
-        return toResponse(repository.save(updated));
+        return save(updated);
     }
 
     @Transactional
     public void delete(Long id) {
-        requireRegistered(lockedParcel(id));
-        repository.deleteById(id);
+        Parcel old = lockedParcel(id);
+        requireRegistered(old);
+        repository.delete(old);
+        events.publishEvent(new ParcelChanged(id, old.trackingNumber()));
     }
 
     // Only the delivery module should call this method. No public REST status setter.
@@ -79,7 +85,7 @@ public class ParcelService {
             throw new BusinessConflictException("Invalid parcel status transition: "
                     + parcel.status() + " -> " + next);
         }
-        return toResponse(repository.save(parcel.withStatus(next)));
+        return save(parcel.withStatus(next));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -118,6 +124,12 @@ public class ParcelService {
     private BigDecimal number(BigDecimal value) {
         var normalized = value.stripTrailingZeros();
         return normalized.scale() < 0 ? normalized.setScale(0) : normalized;
+    }
+
+    private ParcelResponse save(Parcel value) {
+        Parcel saved = repository.save(value);
+        events.publishEvent(new ParcelChanged(saved.id(), saved.trackingNumber()));
+        return toResponse(saved);
     }
 
     private ParcelResponse toResponse(Parcel p) {
